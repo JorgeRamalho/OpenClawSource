@@ -1,0 +1,335 @@
+{
+  "geradoEm": "2026-11-28T22:17:31.089Z",
+  "resumo": {
+    "abertas": 2,
+    "concluidas": 1,
+    "notas": 1,
+    "destaques": [
+      {
+        "id": "t-demo-1",
+        "titulo": "Rodar npm run mesa no projeto",
+        "prioridade": "alta",
+        "status": "aberta",
+        "detalhe": "API local na porta 18790 — gravação real da base Garra.",
+        "criadaEm": "2026-11-28T22:00:00.000Z"
+      },
+      {
+        "id": "t-demo-2",
+        "titulo": "Explorar o mapa do escritório",
+        "prioridade": "media",
+        "status": "aberta",
+        "criadaEm": "2026-11-28T21:30:00.000Z"
+      }
+    ]
+  },
+  "mundo": {
+    "colaboradores": [
+      {
+        "id": "garra",
+        "nome": "Guru",
+        "emoji": "🦞",
+        "sala": "mesa",
+        "cargo": "Coordenadora de mesa",
+        "funcao": "Prioriza tarefas e fala com a CLI",
+        "openclaw": true,
+        "openclawAgent": "garra",
+        "atributos": {
+          "execucao": 92,
+          "contexto": 78,
+          "velocidade": 64,
+          "disciplina": 88
+        },
+        "cor": "#ff6b4a"
+      },
+      {
+        "id": "rastro",
+        "nome": "Rastro",
+        "emoji": "⚡",
+        "sala": "fila",
+        "cargo": "Executor de campo",
+        "funcao": "Conclui trabalho e testa a base",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 88,
+          "contexto": 55,
+          "velocidade": 96,
+          "disciplina": 70
+        },
+        "cor": "#e0b565",
+        "offsetX": 4,
+        "offsetY": 18
+      },
+      {
+        "id": "giro",
+        "nome": "Giro",
+        "emoji": "🔄",
+        "sala": "fila",
+        "cargo": "Ordenador de fila",
+        "funcao": "Ordena prioridades e filas abertas na execução",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 76,
+          "contexto": 62,
+          "velocidade": 92,
+          "disciplina": 88
+        },
+        "cor": "#f07a52",
+        "offsetX": -12,
+        "offsetY": -14
+      },
+      {
+        "id": "folha",
+        "nome": "Folha",
+        "emoji": "📎",
+        "sala": "arquivo",
+        "cargo": "Arquivista",
+        "funcao": "Cataloga notas e contexto",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 48,
+          "contexto": 95,
+          "velocidade": 52,
+          "disciplina": 82
+        },
+        "cor": "#8fafa3",
+        "offsetX": -8,
+        "offsetY": -18
+      },
+      {
+        "id": "indice",
+        "nome": "Índice",
+        "emoji": "🔍",
+        "sala": "arquivo",
+        "cargo": "Especialista do arquivo",
+        "funcao": "Busca na base e consulta o arquivo vivo",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 56,
+          "contexto": 98,
+          "velocidade": 70,
+          "disciplina": 86
+        },
+        "cor": "#7a9e92",
+        "offsetX": 16,
+        "offsetY": 6
+      },
+      {
+        "id": "ancla",
+        "nome": "Ancla",
+        "emoji": "🔗",
+        "sala": "gateway",
+        "cargo": "Liaison do gateway",
+        "funcao": "Sincroniza com OpenClaw em :18789",
+        "openclaw": true,
+        "openclawAgent": "garra",
+        "atributos": {
+          "execucao": 70,
+          "contexto": 85,
+          "velocidade": 58,
+          "disciplina": 90
+        },
+        "cor": "#9b7bff"
+      },
+      {
+        "id": "mesa-bancada",
+        "nome": "Crivo",
+        "emoji": "🧪",
+        "avatar": "app/web/avatars/mesa-bancada.svg",
+        "sala": "bancada",
+        "cargo": "Validador de bancada",
+        "funcao": "Roda checagens e testes antes da entrega",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 82,
+          "contexto": 72,
+          "velocidade": 61,
+          "disciplina": 94
+        },
+        "cor": "#c9a84c",
+        "offsetX": -12,
+        "offsetY": 18
+      },
+      {
+        "id": "eixo",
+        "nome": "Eixo",
+        "emoji": "🔧",
+        "sala": "bancada",
+        "cargo": "Montador de bancada",
+        "funcao": "Monta e ajuda mudanças no código",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 90,
+          "contexto": 68,
+          "velocidade": 74,
+          "disciplina": 76
+        },
+        "cor": "#b8873a",
+        "offsetX": 14,
+        "offsetY": 18
+      },
+      {
+        "id": "aluno",
+        "nome": "Aluno",
+        "emoji": "📚",
+        "sala": "estudo",
+        "cargo": "Organizador de estudo",
+        "funcao": "Organiza conteúdos, agendas e materiais; cria agendamentos, salas de estudo e apoia pesquisas",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 62,
+          "contexto": 88,
+          "velocidade": 66,
+          "disciplina": 84
+        },
+        "cor": "#7a9bb5",
+        "offsetX": 4,
+        "offsetY": 16
+      },
+      {
+        "id": "leao",
+        "nome": "Leão",
+        "emoji": "🦁",
+        "sala": "estudo",
+        "cargo": "Mentor de desenvolvimento",
+        "funcao": "Conduz, ensina e orienta o dev com sugestões de código para aprender linguagens",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 58,
+          "contexto": 94,
+          "velocidade": 54,
+          "disciplina": 87
+        },
+        "cor": "#d4a053",
+        "offsetX": -6,
+        "offsetY": -4
+      },
+      {
+        "id": "pep",
+        "nome": "Pep",
+        "emoji": "⚙️",
+        "sala": "producao",
+        "cargo": "Gestor de pipelines",
+        "funcao": "Cria, edita, monitora e gerencia pipelines de automação e produção",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 86,
+          "contexto": 80,
+          "velocidade": 72,
+          "disciplina": 91
+        },
+        "cor": "#5c8fd1",
+        "offsetX": 8,
+        "offsetY": 2
+      },
+      {
+        "id": "cindy",
+        "nome": "Cindy",
+        "emoji": "✉️",
+        "sala": "agenda",
+        "cargo": "Gestora de e-mail e agenda",
+        "funcao": "Automação independente para gerenciamento de e-mails e agenda",
+        "openclaw": false,
+        "atributos": {
+          "execucao": 74,
+          "contexto": 86,
+          "velocidade": 68,
+          "disciplina": 92
+        },
+        "cor": "#c77dba"
+      }
+    ],
+    "salas": {
+      "mesa": {
+        "rotulo": "Mesa central",
+        "x": 12,
+        "y": 38,
+        "cor": "#e07a5f"
+      },
+      "fila": {
+        "rotulo": "Fila de execução",
+        "x": 30,
+        "y": 26,
+        "cor": "#ff6b4a"
+      },
+      "bancada": {
+        "rotulo": "Bancada ativa",
+        "x": 52,
+        "y": 66,
+        "cor": "#e0b565"
+      },
+      "arquivo": {
+        "rotulo": "Arquivo vivo",
+        "x": 74,
+        "y": 52,
+        "cor": "#8fafa3"
+      },
+      "gateway": {
+        "rotulo": "Nó OpenClaw",
+        "x": 88,
+        "y": 14,
+        "cor": "#9b7bff"
+      },
+      "lounge": {
+        "rotulo": "Pausa",
+        "x": 28,
+        "y": 80,
+        "cor": "#6a8f83"
+      },
+      "estudo": {
+        "rotulo": "Sala de estudo",
+        "x": 14,
+        "y": 72,
+        "cor": "#7a9bb5"
+      },
+      "producao": {
+        "rotulo": "Linha de produção",
+        "x": 56,
+        "y": 12,
+        "cor": "#5c8fd1"
+      },
+      "agenda": {
+        "rotulo": "Agenda e e-mail",
+        "x": 34,
+        "y": 64,
+        "cor": "#c77dba"
+      }
+    },
+    "delegacoes": {},
+    "gateway": {
+      "online": false
+    }
+  },
+  "tarefas": [
+    {
+      "id": "t-demo-1",
+      "titulo": "Rodar npm run mesa no projeto",
+      "prioridade": "alta",
+      "status": "aberta",
+      "detalhe": "API local na porta 18790 — gravação real da base Garra.",
+      "criadaEm": "2026-11-28T22:00:00.000Z"
+    },
+    {
+      "id": "t-demo-2",
+      "titulo": "Explorar o mapa do escritório",
+      "prioridade": "media",
+      "status": "aberta",
+      "criadaEm": "2026-11-28T21:30:00.000Z"
+    },
+    {
+      "id": "t-demo-0",
+      "titulo": "Layout Guru Office",
+      "prioridade": "baixa",
+      "status": "concluida",
+      "criadaEm": "2026-11-28T18:00:00.000Z",
+      "concluidaEm": "2026-11-28T19:11:00.000Z"
+    }
+  ],
+  "notas": [
+    {
+      "id": "n-demo-1",
+      "titulo": "Preview na Vercel",
+      "corpo": "Esta instância é só demonstração. Tarefas e notas aqui não gravam garra.json. No PC, use npm run mesa e http://127.0.0.1:18790.",
+      "criadaEm": "2026-11-28T20:00:00.000Z"
+    }
+  ]
+}

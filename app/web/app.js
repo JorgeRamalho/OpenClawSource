@@ -1,4 +1,12 @@
 import { addXp, celebrateAgent, pulseAgent, renderAgentsPage, renderEscritorio } from "./office.js";
+import {
+  PREVIEW_WRITE_MSG,
+  applyPreviewState,
+  isRemoteStaticHost,
+  loadPreviewSnapshot,
+  previewBannerHtml,
+  previewBusca,
+} from "./preview.js";
 import { getOfficeWorld, mountOfficeWorld } from "./world.js";
 
 const views = new Set(["guru", "escritorio", "mesa", "agents", "tarefas", "notas", "busca"]);
@@ -27,6 +35,7 @@ const ui = {
 };
 
 const state = {
+  modo: "live",
   view: "guru",
   filtro: "aberta",
   resumo: { abertas: 0, concluidas: 0, notas: 0, destaques: [] },
@@ -37,6 +46,7 @@ const state = {
   erro: "",
   avisoEscritorio: "",
   agenteFoco: "",
+  previewSnapshot: null,
 };
 
 let focarAgente = false;
@@ -164,6 +174,7 @@ async function resolveApiOrigin() {
 }
 
 async function api(pathname, options = {}) {
+  if (state.modo === "preview") throw new Error(PREVIEW_WRITE_MSG);
   const origin = await resolveApiOrigin();
   const response = await fetch(`${origin}${pathname}`, {
     headers: { accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}) },
@@ -308,7 +319,7 @@ function renderGuru() {
         <article class="card">
           <div>
             <h3 class="card-title">Antes de usar</h3>
-            <p class="card-body">Na raiz do projeto rode <code>npm run mesa</code> e abra <code>http://127.0.0.1:18790</code>. Sem o servidor, a tela mostra erro porque <code>/api/*</code> não responde.</p>
+            <p class="card-body">Na raiz do projeto rode <code>npm run mesa</code> e abra <code>http://127.0.0.1:18790</code>. Na Vercel você vê o <strong>modo vitrine</strong> (dados de exemplo). Gravação real só com a mesa local.</p>
           </div>
         </article>
         <article class="card">
@@ -442,10 +453,23 @@ function renderBusca() {
   `;
 }
 
+function updateChromeForModo() {
+  const preview = state.modo === "preview";
+  document.body.dataset.modo = state.modo;
+  for (const id of ["#abrir-tarefa", "#abrir-nota"]) {
+    const btn = document.querySelector(id);
+    if (btn) {
+      btn.disabled = preview;
+      btn.title = preview ? PREVIEW_WRITE_MSG : "";
+    }
+  }
+}
+
 function render() {
   renderNav();
   renderChips();
-  if (state.erro) {
+  updateChromeForModo();
+  if (state.erro && state.modo !== "preview") {
     ui.conteudo.innerHTML = `<section class="page"><p class="banner" role="alert">${escapeHtml(state.erro)}</p></section>`;
     return;
   }
@@ -460,7 +484,8 @@ function render() {
     notas: renderNotas,
     busca: renderBusca,
   };
-  ui.conteudo.innerHTML = pages[state.view]();
+  const previewStrip = state.modo === "preview" ? previewBannerHtml(escapeHtml) : "";
+  ui.conteudo.innerHTML = previewStrip + pages[state.view]();
   if (state.view === "escritorio" && state.mundo) {
     mountOfficeWorld(ui.conteudo, state.mundo);
   }
@@ -472,8 +497,35 @@ function mensagemMundoFalhou(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function enterPreviewMode() {
+  const snapshot = await loadPreviewSnapshot();
+  state.previewSnapshot = snapshot;
+  applyPreviewState(state, snapshot);
+  refreshPreviewLists();
+}
+
+function refreshPreviewLists() {
+  const snap = state.previewSnapshot;
+  if (!snap) return;
+  if (state.view === "tarefas") {
+    if (state.filtro === "aberta") state.tarefas = snap.tarefas.filter((t) => t.status !== "concluida");
+    else if (state.filtro === "concluida") state.tarefas = snap.tarefas.filter((t) => t.status === "concluida");
+    else state.tarefas = structuredClone(snap.tarefas);
+  }
+  if (state.view === "notas") state.notas = structuredClone(snap.notas);
+  if (state.view === "busca" && state.busca.termo) {
+    state.busca = previewBusca(snap, state.busca.termo);
+  }
+}
+
 async function refresh() {
+  if (state.modo === "preview" && state.previewSnapshot) {
+    refreshPreviewLists();
+    render();
+    return;
+  }
   try {
+    state.modo = "live";
     state.resumo = await api("/api/resumo");
     state.avisoEscritorio = "";
     try {
@@ -505,8 +557,17 @@ async function refresh() {
   } catch (error) {
     apiOrigin = "";
     if (window.location.protocol === "file:") {
+      state.modo = "live";
       state.erro = "Abra a mesa com npm run mesa. O arquivo sozinho não grava a base.";
+    } else if (isRemoteStaticHost()) {
+      try {
+        await enterPreviewMode();
+      } catch {
+        state.modo = "live";
+        state.erro = error.message;
+      }
     } else {
+      state.modo = "live";
       state.erro = error.message;
     }
   }
@@ -600,6 +661,13 @@ ui.formNota.addEventListener("submit", async (event) => {
 });
 
 ui.conteudo.addEventListener("click", async (event) => {
+  const writeAction = event.target.closest(
+    "[data-office-complete],[data-office-delegar],[data-complete]",
+  );
+  if (state.modo === "preview" && writeAction) {
+    announce(PREVIEW_WRITE_MSG);
+    return;
+  }
   const verNoEscritorio = event.target.closest("[data-goto-escritorio-agent]");
   if (verNoEscritorio) {
     state.agenteFoco = verNoEscritorio.dataset.gotoEscritorioAgent;

@@ -6,6 +6,14 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
 
+const syncPreview = spawnSync(process.execPath, ["scripts/sync-preview.mjs"], { cwd: root, encoding: "utf8" });
+if (syncPreview.status !== 0) {
+  failures.push("scripts/sync-preview.mjs falhou.");
+  process.stderr.write(syncPreview.stderr ?? "");
+} else {
+  process.stdout.write(syncPreview.stdout ?? "");
+}
+
 function need(relativePath) {
   const absolute = path.join(root, relativePath);
   if (!fs.existsSync(absolute) || fs.statSync(absolute).size === 0) {
@@ -50,6 +58,9 @@ for (const file of [
   "app/web/app.js",
   "app/web/office.js",
   "app/web/world.js",
+  "app/web/preview.js",
+  "app/web/preview-snapshot.json",
+  "vercel.json",
 ]) {
   need(file);
 }

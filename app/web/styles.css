@@ -666,6 +666,19 @@ h2 {
   border: 1px solid color-mix(in srgb, var(--erro) 35%, transparent);
 }
 
+.banner-preview {
+  margin-bottom: 1rem;
+  background: color-mix(in srgb, var(--moss) 12%, var(--bg-elev));
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--moss) 38%, transparent);
+}
+
+body[data-modo="preview"] .btn-primary:disabled,
+body[data-modo="preview"] .btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .sheet {
   width: min(460px, 92vw);
   padding: 0;

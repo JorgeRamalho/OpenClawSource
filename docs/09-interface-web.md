@@ -52,7 +52,9 @@ Erros no console durante testes manuais de segurança (`fetch('/package.json')`)
 
 ## Sem o servidor da mesa
 
-Abrir só o HTML estático **não** serve `/api/*`. A UI mostra erro do tipo “A mesa não devolveu JSON.” Solução: manter `npm run mesa` ou usar `http://127.0.0.1:18790` diretamente.
+Em **loopback** (Live Server, outra porta local) sem `npm run mesa`, a UI pede o servidor — comportamento intencional.
+
+Em hosts públicos (ex. `*.vercel.app`), a UI entra em **modo vitrine**: elenco, escritório 2D e dados de exemplo vindos de `app/web/preview-snapshot.json` (gerado por `npm run preview:sync` a partir de `app/src/roster.js`). Gravar tarefas/notas ou delegar turnos reais exige `npm run mesa` e `http://127.0.0.1:18790`.
 
 ## Pronto quando
 

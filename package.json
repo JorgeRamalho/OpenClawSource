@@ -13,6 +13,7 @@
     "mesa:restart": "powershell -ExecutionPolicy Bypass -File scripts/mesa-restart.ps1",
     "test": "node --test",
     "validate": "node scripts/validate.mjs",
+    "preview:sync": "node scripts/sync-preview.mjs",
     "check-env": "node scripts/check-env.mjs",
     "verify:agent": "node scripts/verify-agent-operacao.mjs",
     "provider:switch": "powershell -ExecutionPolicy Bypass -File scripts/switch-cloud-provider.ps1"
