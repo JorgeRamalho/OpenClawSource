@@ -16,6 +16,10 @@
     "preview:sync": "node scripts/sync-preview.mjs",
     "check-env": "node scripts/check-env.mjs",
     "verify:agent": "node scripts/verify-agent-operacao.mjs",
-    "provider:switch": "powershell -ExecutionPolicy Bypass -File scripts/switch-cloud-provider.ps1"
+    "provider:switch": "powershell -ExecutionPolicy Bypass -File scripts/switch-cloud-provider.ps1",
+    "bdk:validate": "npx --yes \"@grok/agent-sdk@0.7.3\" validate --dir agents/garra-bdk",
+    "bdk:serve": "npx --yes \"@grok/agent-sdk@0.7.3\" serve --dir agents/garra-bdk --mode single --port 3010",
+    "bdk:info": "npx --yes \"@grok/agent-sdk@0.7.3\" info --dir agents/garra-bdk --json",
+    "bdk:tool:resumo": "npx --yes \"@grok/agent-sdk@0.7.3\" tool call garra_resumo --dir agents/garra-bdk --input '{}'"
   }
 }

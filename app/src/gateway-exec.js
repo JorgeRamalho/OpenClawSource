@@ -73,6 +73,12 @@ function coletarConclusoesDoTexto(text) {
 export function conclusaoConfirmadaParaTarefa(agentResult, tarefaId) {
   const candidatos = [];
   coletarConclusoes(agentResult?.json, candidatos);
+  if (Array.isArray(agentResult?.json?.toolResults)) {
+    for (const item of agentResult.json.toolResults) {
+      coletarConclusoes(item, candidatos);
+      if (item?.cli) coletarConclusoes(item.cli, candidatos);
+    }
+  }
   candidatos.push(...coletarConclusoesDoTexto(agentResult?.stdout));
   const unicos = new Map();
   for (const item of candidatos) {

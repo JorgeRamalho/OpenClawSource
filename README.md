@@ -15,6 +15,7 @@ A formação segue nove etapas. Cada uma tem explicação, comando e um critéri
 | 7. Validação | [docs/07-validacao.md](docs/07-validacao.md) | `npm run validate` passa e o agente executa um pedido de ponta a ponta |
 | 8. Provedor nuvem | [docs/08-provedor-nuvem.md](docs/08-provedor-nuvem.md) | `npm run provider:switch` com chave configurada e `npm run verify:agent` com OK na mesa |
 | 9. Interface web | [docs/09-interface-web.md](docs/09-interface-web.md) | `npm run mesa` ativo; rotas da UI e API conferidas |
+| 10. Cursor SDK | [docs/10-cursor-agent-sdk.md](docs/10-cursor-agent-sdk.md) | `npm run bdk:validate`; mesa com `GARRA_LLM_BACKEND=cursor` |
 
 ## Começar pela aplicação
 

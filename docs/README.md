@@ -13,6 +13,7 @@
 | 7 | [07-validacao.md](07-validacao.md) | Testes locais e checklist do agente |
 | 8 | [08-provedor-nuvem.md](08-provedor-nuvem.md) | Troca de modelo e `verify:agent` |
 | 9 | [09-interface-web.md](09-interface-web.md) | Mesa em `:18790` e inspeção de UI |
+| 10 | [10-cursor-agent-sdk.md](10-cursor-agent-sdk.md) | Cursor Agent SDK como motor LLM |
 
 ## Comandos de certificação rápida
 

@@ -1,4 +1,5 @@
-import { buildDelegationMessage, runOpenClawAgent, sessionKeyFor } from "./gateway-exec.js";
+import { buildDelegationMessage, sessionKeyFor } from "./gateway-exec.js";
+import { runLlmAgent, resolveLlmBackend } from "./llm-runner.js";
 import { aplicarConclusaoAutomatica } from "./gateway-sync.js";
 import {
   finalizarExecucaoGateway,
@@ -37,7 +38,10 @@ export function iniciarExecucaoGateway(ctx) {
   const message = buildDelegationMessage(tarefa, colaborador);
   const sessionKey = sessionKeyFor(colaborador, tarefaId);
 
-  void runOpenClawAgent({
+  const backend = resolveLlmBackend();
+
+  void runLlmAgent({
+    backend,
     repoRoot,
     openclawAgent: colaborador.openclawAgent ?? "garra",
     sessionKey,

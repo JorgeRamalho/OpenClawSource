@@ -13,6 +13,9 @@ import {
   loadOfficeState,
   saveOfficeState,
 } from "./office-store.js";
+import { probeGateway } from "./gateway-probe.js";
+import { probeBdk } from "./cursor-agent-client.js";
+import { llmExecucaoDisponivel } from "./llm-availability.js";
 import { COLABORADORES, SALAS } from "./roster.js";
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
@@ -21,8 +24,8 @@ const WEB_ASSET_PREFIX = "app/web/";
 export const defaultPort = 18790;
 export const defaultHost = "127.0.0.1";
 /** Altere quando rotas da API mudarem; a UI recusa servidores com revisão menor. */
-export const API_REV = 2;
-export const defaultGatewayPort = 18789;
+export const API_REV = 3;
+export { defaultGatewayPort } from "./gateway-probe.js";
 
 const MIME = {
   ".css": "text/css; charset=utf-8",
@@ -37,23 +40,6 @@ const MIME = {
 
 const BODY_LIMIT = 1_000_000;
 
-export function probeGateway(host = defaultHost, port = defaultGatewayPort) {
-  return new Promise((resolve) => {
-    const req = http.request(
-      { host, port, path: "/", method: "GET", timeout: 900 },
-      (res) => {
-        res.resume();
-        resolve({ online: true, host, porta: port, status: res.statusCode ?? 0 });
-      },
-    );
-    req.on("timeout", () => {
-      req.destroy();
-      resolve({ online: false, host, porta: port });
-    });
-    req.on("error", () => resolve({ online: false, host, porta: port }));
-    req.end();
-  });
-}
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
 function applyCors(req, res) {
@@ -238,7 +224,7 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
   }
 
   if (method === "GET" && route === "/api/mundo") {
-    const gateway = await probeGateway();
+    const [gateway, bdk] = await Promise.all([probeGateway(), probeBdk()]);
     const office = loadOfficeState(officeFile);
     sendJson(res, 200, {
       ok: true,
@@ -247,6 +233,8 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
       salas: SALAS,
       delegacoes: listarDelegacoes(office),
       gateway,
+      bdk,
+      llmBackend: process.env.GARRA_LLM_BACKEND ?? "openclaw",
     });
     return;
   }
@@ -260,10 +248,13 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
         tarefaId: body.tarefaId,
       });
       saveOfficeState(officeFile, resultado.office);
-      const gateway = await probeGateway();
-      const viaOpenClaw = Boolean(resultado.colaborador.openclaw && gateway.online);
+      const [gateway, llm] = await Promise.all([
+        probeGateway(),
+        llmExecucaoDisponivel(resultado.colaborador),
+      ]);
+      const viaLlm = llm.disponivel;
       let execucaoIniciada = false;
-      if (viaOpenClaw && body.executar !== false) {
+      if (viaLlm && body.executar !== false) {
         try {
           execucaoIniciada = iniciarExecucaoGateway({
             officeFile,
@@ -282,10 +273,11 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
           return;
         }
       }
+      const motor = llm.backend === "cursor" ? "Cursor SDK" : "OpenClaw";
       const mensagem = execucaoIniciada
-        ? `${resultado.colaborador.nome} está executando via OpenClaw (agente ${resultado.colaborador.openclawAgent ?? "garra"}). Acompanhe o status na fila.`
-        : viaOpenClaw
-          ? `${resultado.colaborador.nome} sincronizou com o gateway; execução não foi iniciada.`
+        ? `${resultado.colaborador.nome} está executando via ${motor}. Acompanhe o status na fila.`
+        : viaLlm
+          ? `${resultado.colaborador.nome} sincronizou com o motor LLM; execução não foi iniciada.`
           : `${resultado.colaborador.nome} recebeu a tarefa na mesa local.`;
       sendJson(res, 200, {
         ok: true,
@@ -293,7 +285,10 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
         colaborador: resultado.colaborador,
         tarefa: resultado.tarefa,
         gateway,
-        viaOpenClaw,
+        bdk: llm.bdk ?? (await probeBdk()),
+        llmBackend: llm.backend,
+        viaLlm,
+        viaOpenClaw: viaLlm && llm.backend === "openclaw",
         execucaoIniciada,
         mensagem,
       });
@@ -307,12 +302,18 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
 
   if (method === "POST" && route === "/api/mundo/executar") {
     const body = await readJsonBody(req);
-    const gateway = await probeGateway();
-    if (!gateway.online) {
+    const colaborador = COLABORADORES.find((item) => item.id === body.colaboradorId);
+    const llm = await llmExecucaoDisponivel(colaborador);
+    if (!llm.disponivel) {
+      const erro =
+        llm.backend === "cursor"
+          ? "Agent SDK offline. Rode npm run bdk:serve e defina CURSOR_API_KEY."
+          : "Gateway offline. Rode openclaw gateway start.";
       sendJson(res, 503, {
         ok: false,
-        codigo: "gateway",
-        erro: "Gateway offline. Rode openclaw gateway start.",
+        codigo: llm.backend === "cursor" ? "bdk" : "gateway",
+        erro,
+        llmBackend: llm.backend,
       });
       return;
     }
@@ -328,7 +329,10 @@ async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
         ok: true,
         comando: "mundo.executar",
         iniciada,
-        mensagem: iniciada ? "Execução enfileirada no gateway." : "Esta tarefa já está em execução.",
+        mensagem: iniciada
+          ? `Execução enfileirada (${llm.backend === "cursor" ? "Cursor SDK" : "OpenClaw"}).`
+          : "Esta tarefa já está em execução.",
+        llmBackend: llm.backend,
       });
     } catch (error) {
       const payload = {
