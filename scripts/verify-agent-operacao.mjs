@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -13,15 +14,28 @@ if (fs.existsSync(dataFile)) {
 
 const message =
   "Use exec para rodar node app/src/cli.js init e depois tarefa add --json " +
-  `--titulo ${marker} --prioridade alta. Depois tarefa list --json --status todas. ` +
+  `--titulo "${marker}" --prioridade alta. Depois tarefa list --json --status todas. ` +
   "So confirme sucesso se o JSON tiver ok true e um id tN.";
 
-const run = spawnSync("openclaw", ["agent", "--agent", "garra", "--thinking", "off", "--timeout", "300", "--message", message], {
-  cwd: repoRoot,
-  encoding: "utf8",
-  stdio: ["ignore", "pipe", "pipe"],
-  shell: process.platform === "win32",
-});
+const messageFile = path.join(os.tmpdir(), `garra-verify-${process.pid}.txt`);
+fs.writeFileSync(messageFile, message, "utf8");
+
+const run = spawnSync(
+  "openclaw",
+  ["agent", "--agent", "garra", "--thinking", "off", "--timeout", "300", "--message-file", messageFile],
+  {
+    cwd: repoRoot,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    shell: process.platform === "win32",
+  },
+);
+
+try {
+  fs.unlinkSync(messageFile);
+} catch {
+  /* arquivo temporario ja removido */
+}
 
 if (run.status !== 0) {
   const err = (run.stderr || run.stdout || "").trim();

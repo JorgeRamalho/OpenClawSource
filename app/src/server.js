@@ -3,12 +3,26 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultDataFile, run } from "./cli.js";
+import { defaultRepoRoot } from "./gateway-exec.js";
+import { iniciarExecucaoGateway } from "./gateway-queue.js";
+import {
+  consultarExecucao,
+  defaultOfficeFile,
+  delegarTarefa,
+  listarDelegacoes,
+  loadOfficeState,
+  saveOfficeState,
+} from "./office-store.js";
+import { COLABORADORES, SALAS } from "./roster.js";
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 export const defaultWebRoot = path.resolve(sourceDir, "../..");
 const WEB_ASSET_PREFIX = "app/web/";
 export const defaultPort = 18790;
 export const defaultHost = "127.0.0.1";
+/** Altere quando rotas da API mudarem; a UI recusa servidores com revisão menor. */
+export const API_REV = 2;
+export const defaultGatewayPort = 18789;
 
 const MIME = {
   ".css": "text/css; charset=utf-8",
@@ -22,6 +36,24 @@ const MIME = {
 };
 
 const BODY_LIMIT = 1_000_000;
+
+export function probeGateway(host = defaultHost, port = defaultGatewayPort) {
+  return new Promise((resolve) => {
+    const req = http.request(
+      { host, port, path: "/", method: "GET", timeout: 900 },
+      (res) => {
+        res.resume();
+        resolve({ online: true, host, porta: port, status: res.statusCode ?? 0 });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      resolve({ online: false, host, porta: port });
+    });
+    req.on("error", () => resolve({ online: false, host, porta: port }));
+    req.end();
+  });
+}
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
 function applyCors(req, res) {
@@ -51,6 +83,8 @@ function httpStatus(payload) {
       return 404;
     case "conflito":
       return 409;
+    case "gateway":
+      return 503;
     case "leitura":
     case "formato":
     case "interno":
@@ -108,7 +142,7 @@ function staticRelativePath(pathname) {
   const decoded = decodeURIComponent(pathname);
   let relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
   if (relative === "index.html" || relative.startsWith(WEB_ASSET_PREFIX)) return relative;
-  if (["styles.css", "app.js", "mark.svg"].includes(relative)) return `${WEB_ASSET_PREFIX}${relative}`;
+  if (["styles.css", "app.js", "mark.svg", "logo.svg"].includes(relative)) return `${WEB_ASSET_PREFIX}${relative}`;
   return null;
 }
 
@@ -147,13 +181,13 @@ async function serveStatic(webRoot, pathname, res) {
   res.end(body);
 }
 
-async function handleApi(req, res, url, dataFile) {
+async function handleApi(req, res, url, dataFile, officeFile, repoRoot) {
   const options = { dataFile };
   const method = req.method ?? "GET";
   const route = url.pathname;
 
   if (method === "GET" && route === "/api/saude") {
-    sendJson(res, 200, { ok: true, comando: "saude", host: defaultHost });
+    sendJson(res, 200, { ok: true, comando: "saude", host: defaultHost, apiRev: API_REV });
     return;
   }
 
@@ -203,12 +237,130 @@ async function handleApi(req, res, url, dataFile) {
     return;
   }
 
+  if (method === "GET" && route === "/api/mundo") {
+    const gateway = await probeGateway();
+    const office = loadOfficeState(officeFile);
+    sendJson(res, 200, {
+      ok: true,
+      comando: "mundo",
+      colaboradores: COLABORADORES,
+      salas: SALAS,
+      delegacoes: listarDelegacoes(office),
+      gateway,
+    });
+    return;
+  }
+
+  if (method === "POST" && route === "/api/mundo/delegar") {
+    const body = await readJsonBody(req);
+    const office = loadOfficeState(officeFile);
+    try {
+      const resultado = delegarTarefa(office, dataFile, {
+        colaboradorId: body.colaboradorId,
+        tarefaId: body.tarefaId,
+      });
+      saveOfficeState(officeFile, resultado.office);
+      const gateway = await probeGateway();
+      const viaOpenClaw = Boolean(resultado.colaborador.openclaw && gateway.online);
+      let execucaoIniciada = false;
+      if (viaOpenClaw && body.executar !== false) {
+        try {
+          execucaoIniciada = iniciarExecucaoGateway({
+            officeFile,
+            dataFile,
+            repoRoot,
+            tarefaId: body.tarefaId,
+            colaboradorId: body.colaboradorId,
+          });
+        } catch (error) {
+          const payload = {
+            ok: false,
+            erro: error instanceof Error ? error.message : String(error),
+            codigo: error?.code ?? "erro",
+          };
+          sendJson(res, httpStatus(payload), payload);
+          return;
+        }
+      }
+      const mensagem = execucaoIniciada
+        ? `${resultado.colaborador.nome} está executando via OpenClaw (agente ${resultado.colaborador.openclawAgent ?? "garra"}). Acompanhe o status na fila.`
+        : viaOpenClaw
+          ? `${resultado.colaborador.nome} sincronizou com o gateway; execução não foi iniciada.`
+          : `${resultado.colaborador.nome} recebeu a tarefa na mesa local.`;
+      sendJson(res, 200, {
+        ok: true,
+        comando: "mundo.delegar",
+        colaborador: resultado.colaborador,
+        tarefa: resultado.tarefa,
+        gateway,
+        viaOpenClaw,
+        execucaoIniciada,
+        mensagem,
+      });
+    } catch (error) {
+      const codigo = error?.code === "validacao" || error?.code === "nao_encontrada" ? error.code : "erro";
+      const payload = { ok: false, erro: error instanceof Error ? error.message : String(error), codigo };
+      sendJson(res, httpStatus(payload), payload);
+    }
+    return;
+  }
+
+  if (method === "POST" && route === "/api/mundo/executar") {
+    const body = await readJsonBody(req);
+    const gateway = await probeGateway();
+    if (!gateway.online) {
+      sendJson(res, 503, {
+        ok: false,
+        codigo: "gateway",
+        erro: "Gateway offline. Rode openclaw gateway start.",
+      });
+      return;
+    }
+    try {
+      const iniciada = iniciarExecucaoGateway({
+        officeFile,
+        dataFile,
+        repoRoot,
+        tarefaId: body.tarefaId,
+        colaboradorId: body.colaboradorId,
+      });
+      sendJson(res, 200, {
+        ok: true,
+        comando: "mundo.executar",
+        iniciada,
+        mensagem: iniciada ? "Execução enfileirada no gateway." : "Esta tarefa já está em execução.",
+      });
+    } catch (error) {
+      const payload = {
+        ok: false,
+        erro: error instanceof Error ? error.message : String(error),
+        codigo: error?.code ?? "erro",
+      };
+      sendJson(res, httpStatus(payload), payload);
+    }
+    return;
+  }
+
+  if (method === "GET" && route === "/api/mundo/execucao") {
+    const tarefaId = url.searchParams.get("tarefaId") ?? "";
+    const office = loadOfficeState(officeFile);
+    const registro = consultarExecucao(office, tarefaId);
+    if (!registro) {
+      sendJson(res, 404, { ok: false, codigo: "nao_encontrada", erro: "Sem delegação para esta tarefa." });
+      return;
+    }
+    sendJson(res, 200, { ok: true, comando: "mundo.execucao", tarefaId, delegacao: registro });
+    return;
+  }
+
   sendJson(res, 404, { ok: false, erro: "Rota desconhecida.", codigo: "comando" });
 }
 
 export function createHandler(options = {}) {
   const dataFile = options.dataFile ?? process.env.GARRA_DATA ?? defaultDataFile;
+  const officeFile = options.officeFile ?? process.env.GARRA_OFFICE ?? defaultOfficeFile;
   const webRoot = options.webRoot ?? defaultWebRoot;
+  const repoRoot = options.repoRoot ?? defaultRepoRoot;
 
   return (req, res) => {
     void (async () => {
@@ -220,7 +372,7 @@ export function createHandler(options = {}) {
       }
       const url = new URL(req.url ?? "/", `http://${req.headers.host ?? `${defaultHost}:${defaultPort}`}`);
       if (url.pathname.startsWith("/api/")) {
-        await handleApi(req, res, url, dataFile);
+        await handleApi(req, res, url, dataFile, officeFile, repoRoot);
         return;
       }
       if (req.method !== "GET" && req.method !== "HEAD") {
@@ -264,7 +416,7 @@ if (isDirectRun()) {
     .then((server) => {
       const address = server.address();
       const actualPort = typeof address === "object" && address ? address.port : port;
-      process.stdout.write(`Mesa Garra em http://${defaultHost}:${actualPort}\n`);
+      process.stdout.write(`Mesa Guru em http://${defaultHost}:${actualPort}\n`);
     })
     .catch((error) => {
       const hint = error?.code === "EADDRINUSE" ? ` Porta ${port} em uso. Defina GARRA_UI_PORT.` : "";

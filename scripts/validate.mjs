@@ -30,6 +30,8 @@ function frontmatter(relativePath) {
 }
 
 for (const file of [
+  "docs/README.md",
+  "docs/09-interface-web.md",
   "AGENTS.md",
   "SOUL.md",
   "IDENTITY.md",
@@ -38,9 +40,16 @@ for (const file of [
   "app/src/cli.js",
   "app/src/store.js",
   "app/src/server.js",
+  "app/src/roster.js",
+  "app/src/office-store.js",
+  "app/src/gateway-exec.js",
+  "app/src/gateway-queue.js",
+  "app/src/gateway-sync.js",
   "index.html",
   "app/web/styles.css",
   "app/web/app.js",
+  "app/web/office.js",
+  "app/web/world.js",
 ]) {
   need(file);
 }

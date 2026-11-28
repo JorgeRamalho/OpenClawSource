@@ -1,5 +1,12 @@
-const views = new Set(["mesa", "tarefas", "notas", "busca"]);
+import { addXp, celebrateAgent, pulseAgent, renderAgentsPage, renderEscritorio } from "./office.js";
+import { getOfficeWorld, mountOfficeWorld } from "./world.js";
+
+const views = new Set(["guru", "escritorio", "mesa", "agents", "tarefas", "notas", "busca"]);
 const DEFAULT_API_ORIGIN = "http://127.0.0.1:18790";
+const EXPECTED_API_REV = 2;
+
+const STALE_MESA_MSG =
+  "O processo npm run mesa na porta 18790 está desatualizado. No terminal do projeto rode npm run mesa:restart (ou pare o mesa antigo e rode npm run mesa de novo). Depois atualize a página com F5.";
 
 let apiOrigin = "";
 
@@ -20,16 +27,69 @@ const ui = {
 };
 
 const state = {
-  view: "mesa",
+  view: "guru",
   filtro: "aberta",
   resumo: { abertas: 0, concluidas: 0, notas: 0, destaques: [] },
   tarefas: [],
   notas: [],
   busca: { termo: "", tarefas: [], notas: [] },
+  mundo: null,
   erro: "",
+  avisoEscritorio: "",
+  agenteFoco: "",
 };
 
+let focarAgente = false;
+
+function colaboradorParaTarefa(tarefaId, delegacoes = {}) {
+  if (delegacoes[tarefaId]?.colaboradorId && state.mundo?.colaboradores) {
+    return (
+      state.mundo.colaboradores.find((item) => item.id === delegacoes[tarefaId].colaboradorId) ??
+      state.mundo.colaboradores[0]
+    );
+  }
+  if (!state.mundo?.colaboradores?.length) return { id: "garra", nome: "Guru" };
+  const n = Number(String(tarefaId).replace(/\D/g, "")) || 1;
+  return state.mundo.colaboradores[(n - 1) % state.mundo.colaboradores.length];
+}
+
 let toastTimer = 0;
+let execPollTimer = 0;
+
+async function pollExecucaoGateway(tarefaId, agentId) {
+  window.clearInterval(execPollTimer);
+  const world = getOfficeWorld();
+  if (world) world.setAgentVisual(agentId, { estado: "executando" });
+
+  let tentativas = 0;
+  const max = 120;
+  execPollTimer = window.setInterval(async () => {
+    tentativas += 1;
+    try {
+      const payload = await api(`/api/mundo/execucao?tarefaId=${encodeURIComponent(tarefaId)}`);
+      const estado = payload.delegacao?.estado;
+      if (estado === "executando" && tentativas < max) return;
+
+      window.clearInterval(execPollTimer);
+      if (estado === "entregue_gateway") {
+        if (world) {
+          if (payload.delegacao.execucao?.autoConcluida) {
+            await world.sequenceEntregar(agentId);
+            world.celebrate(agentId);
+          } else {
+            world.celebrate(agentId);
+          }
+        }
+        announce(payload.delegacao.execucao?.resumo ?? "OpenClaw concluiu o turno.");
+      } else if (estado === "erro_gateway") {
+        announce(payload.delegacao.execucao?.resumo ?? "Falha na execução via gateway.");
+      }
+      await refresh();
+    } catch {
+      if (tentativas >= max) window.clearInterval(execPollTimer);
+    }
+  }, 2000);
+}
 
 function escapeHtml(value) {
   return String(value)
@@ -56,7 +116,7 @@ function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, "");
   const [path, query = ""] = raw.split("?");
   const params = new URLSearchParams(query);
-  const view = views.has(path) ? path : "mesa";
+  const view = path && views.has(path) ? path : "guru";
   return { view, q: params.get("q") ?? "" };
 }
 
@@ -64,24 +124,40 @@ async function probeApiOrigin(origin) {
   try {
     const response = await fetch(`${origin}/api/saude`, { headers: { accept: "application/json" } });
     const type = response.headers.get("content-type") ?? "";
-    if (!type.includes("application/json")) return false;
+    if (!type.includes("application/json")) return { ok: false, stale: false };
     const payload = await response.json();
-    return payload?.ok === true;
+    if (payload?.ok !== true) return { ok: false, stale: false };
+    const rev = Number(payload.apiRev ?? 1);
+    if (rev < EXPECTED_API_REV) return { ok: false, stale: true };
+    return { ok: true, stale: false };
   } catch {
-    return false;
+    return { ok: false, stale: false };
   }
+}
+
+function apiOriginCandidates() {
+  const candidates = [];
+  const onMesaPort = window.location.port === "18790";
+  if (!onMesaPort) candidates.push(DEFAULT_API_ORIGIN);
+  if (window.location.origin && !candidates.includes(window.location.origin)) {
+    candidates.push(window.location.origin);
+  }
+  if (!candidates.includes(DEFAULT_API_ORIGIN)) candidates.push(DEFAULT_API_ORIGIN);
+  return candidates;
 }
 
 async function resolveApiOrigin() {
   if (apiOrigin) return apiOrigin;
-  const candidates = [window.location.origin];
-  if (!candidates.includes(DEFAULT_API_ORIGIN)) candidates.push(DEFAULT_API_ORIGIN);
-  for (const origin of candidates) {
-    if (await probeApiOrigin(origin)) {
+  let viuDesatualizado = false;
+  for (const origin of apiOriginCandidates()) {
+    const probe = await probeApiOrigin(origin);
+    if (probe.stale) viuDesatualizado = true;
+    if (probe.ok) {
       apiOrigin = origin;
       return apiOrigin;
     }
   }
+  if (viuDesatualizado) throw new Error(STALE_MESA_MSG);
   throw new Error(
     "O servidor da mesa não está no ar. No terminal do projeto, rode: npm run mesa. Depois abra http://127.0.0.1:18790 (ou atualize esta página com F5).",
   );
@@ -202,6 +278,60 @@ function renderNav() {
   }
 }
 
+function aplicarFocoAgente() {
+  const id = state.agenteFoco;
+  for (const el of document.querySelectorAll("#conteudo [data-agent]")) {
+    el.classList.toggle("is-picked", Boolean(id) && el.dataset.agent === id);
+  }
+  if (state.view !== "escritorio" || !id) return;
+  const el = document.querySelector(`#conteudo [data-agent="${CSS.escape(id)}"]`);
+  if (el?.parentElement) {
+    el.parentElement.appendChild(el);
+  }
+  if (!focarAgente || !el) return;
+  focarAgente = false;
+  pulseAgent(id);
+  el.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function renderGuru() {
+  return `
+    <section class="page">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Orientação</p>
+          <h1>Guru Office</h1>
+          <p class="lede">Mesa Garra na web: tarefas, notas, agentes e o mesmo arquivo que a CLI. A interface lê e grava a base local; o OpenClaw entra quando o gateway está configurado.</p>
+        </div>
+      </header>
+      <div class="list">
+        <article class="card">
+          <div>
+            <h3 class="card-title">Antes de usar</h3>
+            <p class="card-body">Na raiz do projeto rode <code>npm run mesa</code> e abra <code>http://127.0.0.1:18790</code>. Sem o servidor, a tela mostra erro porque <code>/api/*</code> não responde.</p>
+          </div>
+        </article>
+        <article class="card">
+          <div>
+            <h3 class="card-title">O que cada seção faz</h3>
+            <p class="card-body"><strong>Escritório</strong> — mapa dos agentes, fila ao vivo e delegação. <strong>Mesa</strong> — resumo do que está aberto. <strong>Tarefas</strong> e <strong>Notas</strong> — lista e registro. <strong>Busca</strong> — consulta na base (atalho <kbd>/</kbd> na barra superior).</p>
+          </div>
+        </article>
+        <article class="card">
+          <div>
+            <h3 class="card-title">CLI e agente</h3>
+            <p class="card-body">O agente continua operando via <code>node app/src/cli.js</code> (ou <code>npm run garra</code>). Web e CLI não competem: gravam o mesmo <code>garra.json</code>.</p>
+          </div>
+        </article>
+      </div>
+      <div class="top-actions">
+        <a class="btn btn-primary" href="#/escritorio">Ir ao escritório</a>
+        <a class="btn btn-ghost" href="#/mesa">Ver a mesa</a>
+      </div>
+    </section>
+  `;
+}
+
 function renderMesa() {
   const { abertas, concluidas, notas, destaques } = state.resumo;
   const lista = destaques.length
@@ -217,7 +347,7 @@ function renderMesa() {
         <div>
           <p class="eyebrow">Resumo</p>
           <h1>O que está aberto</h1>
-          <p class="lede">A Garra mostra o quadro da base local. Nada aqui substitui a CLI; as duas escrevem o mesmo arquivo.</p>
+          <p class="lede">O Guru mostra o quadro da base local. Nada aqui substitui a CLI; as duas escrevem o mesmo arquivo.</p>
         </div>
       </header>
       <div class="metrics">
@@ -319,13 +449,47 @@ function render() {
     ui.conteudo.innerHTML = `<section class="page"><p class="banner" role="alert">${escapeHtml(state.erro)}</p></section>`;
     return;
   }
-  const pages = { mesa: renderMesa, tarefas: renderTarefas, notas: renderNotas, busca: renderBusca };
+  const pages = {
+    guru: renderGuru,
+    escritorio: () =>
+      renderEscritorio(state, { escapeHtml, formatWhen, priorityLabel, colaboradorParaTarefa }),
+    mesa: renderMesa,
+    agents: () =>
+      renderAgentsPage(state, { escapeHtml, colaboradorParaTarefa }),
+    tarefas: renderTarefas,
+    notas: renderNotas,
+    busca: renderBusca,
+  };
   ui.conteudo.innerHTML = pages[state.view]();
+  if (state.view === "escritorio" && state.mundo) {
+    mountOfficeWorld(ui.conteudo, state.mundo);
+  }
+  aplicarFocoAgente();
+}
+
+function mensagemMundoFalhou(error) {
+  if (error?.message === "Rota desconhecida." || error?.codigo === "comando") return STALE_MESA_MSG;
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function refresh() {
   try {
     state.resumo = await api("/api/resumo");
+    state.avisoEscritorio = "";
+    try {
+      const mundo = await api("/api/mundo");
+      state.mundo = {
+        colaboradores: mundo.colaboradores,
+        salas: mundo.salas,
+        delegacoes: mundo.delegacoes,
+        gateway: mundo.gateway,
+      };
+    } catch (mundoError) {
+      if (state.view === "escritorio") {
+        state.mundo = null;
+        state.avisoEscritorio = mensagemMundoFalhou(mundoError);
+      }
+    }
     if (state.view === "tarefas") {
       const payload = await api(`/api/tarefas?status=${encodeURIComponent(state.filtro)}`);
       state.tarefas = payload.tarefas;
@@ -436,6 +600,72 @@ ui.formNota.addEventListener("submit", async (event) => {
 });
 
 ui.conteudo.addEventListener("click", async (event) => {
+  const verNoEscritorio = event.target.closest("[data-goto-escritorio-agent]");
+  if (verNoEscritorio) {
+    state.agenteFoco = verNoEscritorio.dataset.gotoEscritorioAgent;
+    focarAgente = true;
+    const nome = verNoEscritorio.querySelector("h3")?.textContent ?? "Colaborador";
+    announce(`${nome} no escritório.`);
+    window.location.hash = "#/escritorio";
+    return;
+  }
+  const officeComplete = event.target.closest("[data-office-complete]");
+  if (officeComplete) {
+    const id = officeComplete.dataset.officeComplete;
+    const prioridade = officeComplete.dataset.priority || "media";
+    const agentId = officeComplete.dataset.agentTarget;
+    const world = getOfficeWorld();
+    try {
+      if (world) await world.sequenceEntregar(agentId);
+      const payload = await api(`/api/tarefas/${encodeURIComponent(id)}/concluir`, { method: "POST" });
+      if (world) world.celebrate(agentId);
+      else celebrateAgent(agentId);
+      addXp(prioridade);
+      const pts = prioridade === "alta" ? 24 : prioridade === "baixa" ? 10 : 16;
+      announce(`${colaboradorParaTarefa(id).nome} entregou ${payload.tarefa.id}. +${pts} XP`);
+      await refresh();
+    } catch (error) {
+      announce(error.message);
+    }
+    return;
+  }
+
+  const officeDelegar = event.target.closest("[data-office-delegar]");
+  if (officeDelegar) {
+    const tarefaId = officeDelegar.dataset.officeDelegar;
+    const agentId = officeDelegar.dataset.agentTarget;
+    const openclaw = officeDelegar.dataset.openclaw === "1";
+    const world = getOfficeWorld();
+    try {
+      const payload = await api("/api/mundo/delegar", {
+        method: "POST",
+        body: JSON.stringify({ colaboradorId: agentId, tarefaId }),
+      });
+      if (world) {
+        await world.sequenceDelegar(agentId, tarefaId, {
+          usarGateway: openclaw && payload.viaOpenClaw,
+        });
+      } else {
+        pulseAgent(agentId);
+      }
+      announce(payload.mensagem ?? `${payload.colaborador.nome} recebeu ${tarefaId}.`);
+      if (payload.execucaoIniciada) {
+        void pollExecucaoGateway(tarefaId, agentId);
+      }
+      await refresh();
+    } catch (error) {
+      announce(error.message);
+    }
+    return;
+  }
+
+  const agentBtn = event.target.closest("[data-agent]");
+  if (agentBtn && state.view === "escritorio") {
+    const nome = agentBtn.querySelector(".office-agent-nome")?.textContent ?? "Colaborador";
+    announce(`${nome} está na sala. Tarefas atribuídas por id.`);
+    return;
+  }
+
   const complete = event.target.closest("[data-complete]");
   if (complete) {
     try {
@@ -471,7 +701,14 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     ui.busca.focus();
   }
-  if (event.key === "n" && !typing && !event.metaKey && !event.ctrlKey) {
+  if (
+    event.key.toLowerCase() === "n" &&
+    !typing &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey
+  ) {
     event.preventDefault();
     openDialog(ui.dialogoTarefa);
   }

@@ -76,6 +76,8 @@ O script:
 3. Executa `openclaw models set` no modelo alvo.
 4. Roda `node scripts/verify-agent-operacao.mjs` — só passa se `garra.json` tiver a tarefa de teste.
 
+O script envia o pedido ao OpenClaw com `--message-file` (não `--message` inline), para que flags como `--titulo` dentro do texto não sejam interpretadas pelo CLI no Windows.
+
 Sem chave, o script para com mensagem clara (não tenta adivinhar).
 
 ### 3. Conferir manualmente

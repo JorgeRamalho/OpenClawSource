@@ -6,8 +6,10 @@ import test from "node:test";
 import { startServer } from "../src/server.js";
 
 async function withServer(run) {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "garra-ui-")), "garra.json");
-  const server = await startServer({ host: "127.0.0.1", port: 0, dataFile: file });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "garra-ui-"));
+  const file = path.join(dir, "garra.json");
+  const officeFile = path.join(dir, "office.json");
+  const server = await startServer({ host: "127.0.0.1", port: 0, dataFile: file, officeFile });
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
   const base = `http://127.0.0.1:${port}`;
@@ -33,7 +35,7 @@ test("serve a página da mesa e recusa travessia de caminho", async () => {
     const page = await fetch(`${base}/`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-type") ?? "", /text\/html/);
-    assert.match(await page.text(), /Garra/);
+    assert.match(await page.text(), /Guru/);
 
     const css = await fetch(`${base}/app/web/styles.css`);
     assert.equal(css.status, 200);
@@ -44,6 +46,30 @@ test("serve a página da mesa e recusa travessia de caminho", async () => {
     const denied = await blocked.json();
     assert.equal(denied.ok, false);
     assert.equal(denied.codigo, "comando");
+  });
+});
+
+test("mundo devolve elenco e delegação persiste", async () => {
+  await withServer(async ({ base, file }) => {
+    await json(base, "/api/tarefas", {
+      method: "POST",
+      body: JSON.stringify({ titulo: "Animar avatares", prioridade: "alta" }),
+    });
+    const mundo = await json(base, "/api/mundo");
+    assert.equal(mundo.status, 200);
+    assert.equal(mundo.payload.colaboradores.length, 12);
+    assert.ok(mundo.payload.salas.fila);
+
+    const delegar = await json(base, "/api/mundo/delegar", {
+      method: "POST",
+      body: JSON.stringify({ colaboradorId: "rastro", tarefaId: "t1" }),
+    });
+    assert.equal(delegar.payload.tarefa.id, "t1");
+    assert.equal(delegar.payload.colaborador.id, "rastro");
+
+    const mundo2 = await json(base, "/api/mundo");
+    assert.equal(mundo2.payload.delegacoes.t1.colaboradorId, "rastro");
+    void file;
   });
 });
 

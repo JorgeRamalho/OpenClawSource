@@ -9,6 +9,8 @@
   "scripts": {
     "garra": "node app/src/cli.js",
     "mesa": "node app/src/server.js",
+    "mesa:up": "powershell -ExecutionPolicy Bypass -File scripts/mesa-up.ps1",
+    "mesa:restart": "powershell -ExecutionPolicy Bypass -File scripts/mesa-restart.ps1",
     "test": "node --test",
     "validate": "node scripts/validate.mjs",
     "check-env": "node scripts/check-env.mjs",

@@ -2,7 +2,7 @@
 
 Este repositório é o workspace de um agente OpenClaw e a aplicação que esse agente opera. O OpenClaw continua sendo a camada de orquestração: modelo, ferramentas e canais ficam ligados a ele. A Garra é o trabalho real — uma mesa local de tarefas e notas, com testes que não dependem de um modelo.
 
-A formação segue sete etapas. Cada uma tem explicação, comando e um critério de pronto.
+A formação segue nove etapas. Cada uma tem explicação, comando e um critério de pronto. Índice completo: [docs/README.md](docs/README.md).
 
 | Etapa | Documento | Pronto quando |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ A formação segue sete etapas. Cada uma tem explicação, comando e um critéri
 | 6. Aplicação | [docs/06-aplicacao.md](docs/06-aplicacao.md) | A CLI cria, consulta e resume registros |
 | 7. Validação | [docs/07-validacao.md](docs/07-validacao.md) | `npm run validate` passa e o agente executa um pedido de ponta a ponta |
 | 8. Provedor nuvem | [docs/08-provedor-nuvem.md](docs/08-provedor-nuvem.md) | `npm run provider:switch` com chave configurada e `npm run verify:agent` com OK na mesa |
+| 9. Interface web | [docs/09-interface-web.md](docs/09-interface-web.md) | `npm run mesa` ativo; rotas da UI e API conferidas |
 
 ## Começar pela aplicação
 

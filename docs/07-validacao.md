@@ -10,6 +10,10 @@ npm run validate
 npm run check-env
 ```
 
+## Camada da interface web
+
+Com `npm run mesa` no ar, siga o roteiro em [09-interface-web.md](09-interface-web.md). Ele cobre rotas hash, criação de tarefa pela UI, `GET /api/saude` e o bloqueio de caminhos sensíveis (`403` em `package.json`). Essa camada não substitui `npm test`; complementa a prova automatizada em `app/test/server.test.js`.
+
 `npm run validate` roda a suíte e ainda confere:
 
 - `AGENTS.md`, `SOUL.md`, `IDENTITY.md`, `USER.md` e `MEMORY.md` existem e não estão vazios

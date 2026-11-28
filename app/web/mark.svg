@@ -1,11 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-  <rect width="48" height="48" rx="14" fill="#E07A5F"/>
+  <defs>
+    <linearGradient id="guru-bg" x1="10" y1="8" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2b241f" />
+      <stop offset="1" stop-color="#14110f" />
+    </linearGradient>
+    <linearGradient id="guru-claw" x1="12" y1="36" x2="38" y2="14" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff6b4a" />
+      <stop offset="1" stop-color="#ff4d3d" />
+    </linearGradient>
+    <radialGradient id="guru-gate" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(24 13.5) rotate(90) scale(6.5)">
+      <stop stop-color="#ddd4ff" />
+      <stop offset="0.55" stop-color="#9b7bff" />
+      <stop offset="1" stop-color="#6b4fd4" />
+    </radialGradient>
+    <filter id="guru-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.2" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#guru-bg)" />
+  <rect x="1" y="1" width="46" height="46" rx="13" stroke="#f3ebe3" stroke-opacity="0.1" />
+  <circle cx="24" cy="13.5" r="8.5" stroke="#9b7bff" stroke-opacity="0.28" stroke-width="1" />
+  <circle cx="24" cy="13.5" r="4.25" fill="url(#guru-gate)" filter="url(#guru-glow)" />
   <path
-    fill="#2A1410"
-    d="M15.2 31.4c.4-8.2 6.2-14.6 14.4-15.6 2.4-.3 4.8.2 6.9 1.4-4.8 1.6-8 5.8-8.2 11.2 0 1.8.3 3.5.9 5.1-5.4-.2-10.2-1-14-2.1Zm17.6-14.8c2.6 1.5 4.6 3.8 5.6 6.6.4 1.2-.6 2.3-1.8 2.1-2.2-.4-4.2-1.8-5.4-3.7-.7-1.1-.6-2.6.4-3.5.4-.3.8-.8 1.2-1.5Z"
+    d="M24 17.8v4.2M17.2 25.4 20.4 22.2M30.8 25.4 27.6 22.2"
+    stroke="#ff6b4a"
+    stroke-opacity="0.55"
+    stroke-width="1.15"
+    stroke-linecap="round"
+  />
+  <circle cx="16.5" cy="26.5" r="2.35" fill="#8fafa3" />
+  <circle cx="31.5" cy="26.5" r="2.35" fill="#e0b565" />
+  <circle cx="24" cy="28.5" r="2.35" fill="#ff6b4a" />
+  <path
+    fill="url(#guru-claw)"
+    d="M11.5 33.2c.4-8.8 6.2-15.2 14.8-16.6 5.2-.8 10.4 1.2 13.6 5.2.8 1 .2 2.5-.9 2.8-1.8.5-3.8-.2-5.1-1.6-1.8-1.9-4.4-2.9-7.1-2.6-4.6.5-8.3 4.1-9.2 8.7-.3 1.5-.2 3-.1 4.3-.6.1-1.3.2-2 .2-2.6 0-4.2-1.2-4.1-2.4Z"
   />
   <path
-    fill="#2A1410"
-    d="M18.8 33.8c3.4.8 7.2 1.1 11.2.7 1.2-.1 2 .9 1.7 2-.6 2.6-3.4 4.3-6.2 4.1-4.2-.4-7.6-3.2-8.8-6.8-.3-.8.4-1.6 1.3-1.4 1.1.2 1.8.6 2.8 1.4Z"
+    fill="#2a1410"
+    fill-opacity="0.92"
+    d="M18.8 31.6c2.8.6 6.1.8 9.4.4 1.1-.1 1.9.8 1.6 1.8-.5 2.2-3 3.6-5.5 3.4-3.5-.3-6.4-2.6-7.4-5.1-.3-.7.3-1.4 1.1-1.3 1 .2 1.6.5 2.4 1.1.3.5.3 1 .4.1Z"
+  />
+  <path
+    stroke="#2a1410"
+    stroke-width="1.35"
+    stroke-linecap="round"
+    d="M14.2 28.4c1.2 2.4 3.4 3.8 5.8 4.1M33.8 28.4c-1.2 2.4-3.4 3.8-5.8 4.1"
   />
 </svg>

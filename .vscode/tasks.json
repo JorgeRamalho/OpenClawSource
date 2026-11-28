@@ -2,9 +2,12 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "mesa Garra (API + UI)",
+      "label": "mesa Guru (API + UI)",
       "type": "npm",
-      "script": "mesa",
+      "script": "mesa:up",
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
       "isBackground": true,
       "problemMatcher": [
         {
@@ -12,7 +15,7 @@
           "background": {
             "activeOnStart": true,
             "beginsPattern": ".",
-            "endsPattern": "Mesa Garra em http://127\\.0\\.0\\.1:"
+            "endsPattern": "Mesa Guru em http://127\\.0\\.0\\.1:"
           }
         }
       ],
