@@ -1,0 +1,18 @@
+{
+  "name": "projeto-openclaw-garra",
+  "private": true,
+  "type": "module",
+  "description": "Formação prática de OpenClaw: workspace do agente e a mesa operacional Garra.",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "garra": "node app/src/cli.js",
+    "mesa": "node app/src/server.js",
+    "test": "node --test",
+    "validate": "node scripts/validate.mjs",
+    "check-env": "node scripts/check-env.mjs",
+    "verify:agent": "node scripts/verify-agent-operacao.mjs",
+    "provider:switch": "powershell -ExecutionPolicy Bypass -File scripts/switch-cloud-provider.ps1"
+  }
+}

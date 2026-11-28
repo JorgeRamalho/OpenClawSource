@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#14110f" />
+    <meta
+      name="description"
+      content="Mesa operacional Garra: tarefas, notas, busca e resumo da mesma base da CLI."
+    />
+    <title>Garra — mesa operacional</title>
+    <link rel="icon" type="image/svg+xml" href="app/web/mark.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="app/web/styles.css" />
+    <script>
+      (function () {
+        var p = location.port;
+        if (p !== "18790" && p !== "" && location.hostname === "127.0.0.1") {
+          fetch("http://127.0.0.1:18790/api/saude", { headers: { accept: "application/json" } })
+            .then(function (r) {
+              return r.json();
+            })
+            .then(function (d) {
+              if (d && d.ok) {
+                location.replace("http://127.0.0.1:18790/" + (location.hash || "#/mesa"));
+              }
+            })
+            .catch(function () {});
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Ir ao conteúdo</a>
+
+    <div class="shell">
+      <aside class="rail" aria-label="Navegação da mesa">
+        <a class="brand" href="#/mesa">
+          <img class="brand-mark" src="app/web/mark.svg" width="40" height="40" alt="" />
+          <span class="brand-copy">
+            <span class="brand-name">Garra</span>
+            <span class="brand-role">mesa operacional</span>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="Seções">
+          <a class="nav-link" data-view="mesa" href="#/mesa">
+            <span class="nav-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 10.5 12 4l8 6.5V20H4v-9.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 20v-6h6v6" stroke="currentColor" stroke-width="1.6"/></svg>
+            </span>
+            Mesa
+          </a>
+          <a class="nav-link" data-view="tarefas" href="#/tarefas">
+            <span class="nav-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>
+            </span>
+            Tarefas
+          </a>
+          <a class="nav-link" data-view="notas" href="#/notas">
+            <span class="nav-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M7 3.8h10A2.2 2.2 0 0 1 19.2 6v14L12 16.4 4.8 20V6A2.2 2.2 0 0 1 7 3.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </span>
+            Notas
+          </a>
+          <a class="nav-link" data-view="busca" href="#/busca">
+            <span class="nav-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.2" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </span>
+            Busca
+          </a>
+        </nav>
+
+        <div class="rail-foot">
+          <button type="button" class="theme-btn" id="alternar-tema" aria-pressed="true">
+            <span class="theme-dot" aria-hidden="true"></span>
+            <span id="tema-rotulo">Tema escuro</span>
+          </button>
+          <p class="rail-note">A CLI continua a via do agente. Esta tela lê e grava a mesma base. Mantenha <code>npm run mesa</code> rodando ou use a porta 18790.</p>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <header class="topbar">
+          <form class="search-form" id="busca-rapida" role="search">
+            <label class="sr-only" for="campo-busca">Buscar na mesa</label>
+            <span class="search-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.2" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </span>
+            <input
+              id="campo-busca"
+              name="q"
+              type="search"
+              placeholder="Buscar tarefas e notas"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="kbd">/</kbd>
+          </form>
+          <div class="top-actions">
+            <div class="chips" id="chips-resumo" aria-live="polite"></div>
+            <button type="button" class="btn btn-ghost" id="abrir-nota">Nova nota</button>
+            <button type="button" class="btn btn-primary" id="abrir-tarefa">Nova tarefa</button>
+          </div>
+        </header>
+
+        <main class="main" id="conteudo" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <dialog class="sheet" id="dialogo-tarefa" aria-labelledby="titulo-dialogo-tarefa">
+      <form class="sheet-form" id="form-tarefa" method="dialog">
+        <header class="sheet-head">
+          <p class="eyebrow">Registrar</p>
+          <h2 id="titulo-dialogo-tarefa">Nova tarefa</h2>
+        </header>
+        <label class="field">
+          <span>Título</span>
+          <input name="titulo" type="text" required maxlength="200" placeholder="O que precisa ser feito" />
+        </label>
+        <fieldset class="field">
+          <legend>Prioridade</legend>
+          <div class="segment" role="radiogroup" aria-label="Prioridade">
+            <label><input type="radio" name="prioridade" value="alta" /> Alta</label>
+            <label><input type="radio" name="prioridade" value="media" checked /> Média</label>
+            <label><input type="radio" name="prioridade" value="baixa" /> Baixa</label>
+          </div>
+        </fieldset>
+        <label class="field">
+          <span>Detalhe <em>opcional</em></span>
+          <textarea name="detalhe" rows="4" maxlength="2000" placeholder="Contexto que a mesa precisa lembrar"></textarea>
+        </label>
+        <p class="form-erro" id="erro-tarefa" hidden></p>
+        <footer class="sheet-foot">
+          <button type="button" class="btn btn-ghost" value="cancel" id="cancelar-tarefa">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Criar tarefa</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="sheet" id="dialogo-nota" aria-labelledby="titulo-dialogo-nota">
+      <form class="sheet-form" id="form-nota" method="dialog">
+        <header class="sheet-head">
+          <p class="eyebrow">Registrar</p>
+          <h2 id="titulo-dialogo-nota">Nova nota</h2>
+        </header>
+        <label class="field">
+          <span>Título</span>
+          <input name="titulo" type="text" required maxlength="200" placeholder="Decisão ou contexto" />
+        </label>
+        <label class="field">
+          <span>Corpo</span>
+          <textarea name="corpo" rows="6" required maxlength="4000" placeholder="O que precisa ficar gravado"></textarea>
+        </label>
+        <p class="form-erro" id="erro-nota" hidden></p>
+        <footer class="sheet-foot">
+          <button type="button" class="btn btn-ghost" value="cancel" id="cancelar-nota">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Gravar nota</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <script type="module" src="app/web/app.js"></script>
+  </body>
+</html>

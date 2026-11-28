@@ -1,0 +1,14 @@
+{
+  // Fragmento para mesclar em %USERPROFILE%\.openclaw\openclaw.json
+  // Troque WORKSPACE pelo caminho absoluto deste repositório, com barras /.
+  // Não coloque chaves de modelo neste arquivo.
+  agents: {
+    defaults: {
+      workspace: "WORKSPACE",
+      skipBootstrap: true,
+    },
+  },
+  gateway: {
+    mode: "local",
+  },
+}
