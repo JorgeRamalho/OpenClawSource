@@ -1,4 +1,5 @@
 import { addXp, celebrateAgent, pulseAgent, renderAgentsPage, renderEscritorio } from "./office.js";
+import { abrirMenuComando, fecharMenuComando, flashLevelUp, paintBattleLog, pushBattleLog } from "./office-rpg.js";
 import {
   PREVIEW_WRITE_MSG,
   applyPreviewState,
@@ -50,6 +51,8 @@ const state = {
 };
 
 let focarAgente = false;
+let menuAgente = "";
+let nivelPendente = 0;
 
 function colaboradorParaTarefa(tarefaId, delegacoes = {}) {
   if (delegacoes[tarefaId]?.colaboradorId && state.mundo?.colaboradores) {
@@ -58,7 +61,7 @@ function colaboradorParaTarefa(tarefaId, delegacoes = {}) {
       state.mundo.colaboradores[0]
     );
   }
-  if (!state.mundo?.colaboradores?.length) return { id: "garra", nome: "Guru" };
+  if (!state.mundo?.colaboradores?.length) return { id: "garra", nome: "Garra" };
   const n = Number(String(tarefaId).replace(/\D/g, "")) || 1;
   return state.mundo.colaboradores[(n - 1) % state.mundo.colaboradores.length];
 }
@@ -78,7 +81,10 @@ async function pollExecucaoGateway(tarefaId, agentId) {
     try {
       const payload = await api(`/api/mundo/execucao?tarefaId=${encodeURIComponent(tarefaId)}`);
       const estado = payload.delegacao?.estado;
-      if (estado === "executando" && tentativas < max) return;
+      if (estado === "executando" && tentativas < max) {
+        if (tentativas === 1 && world) world.setFala(agentId, "Executando no gateway…");
+        return;
+      }
 
       window.clearInterval(execPollTimer);
       if (estado === "entregue_gateway") {
@@ -87,11 +93,13 @@ async function pollExecucaoGateway(tarefaId, agentId) {
             await world.sequenceEntregar(agentId);
             world.celebrate(agentId);
           } else {
+            world.setFala(agentId, payload.delegacao.execucao?.resumo || "Turno no gateway.");
             world.celebrate(agentId);
           }
         }
         announce(payload.delegacao.execucao?.resumo ?? "OpenClaw concluiu o turno.");
       } else if (estado === "erro_gateway") {
+        if (world) world.setFala(agentId, payload.delegacao.execucao?.resumo || "Falha no gateway.");
         announce(payload.delegacao.execucao?.resumo ?? "Falha na execução via gateway.");
       }
       await refresh();
@@ -207,6 +215,7 @@ function announce(message) {
   ui.toast.classList.add("is-on");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => ui.toast.classList.remove("is-on"), 2800);
+  pushBattleLog(message);
 }
 
 function showError(node, message) {
@@ -302,7 +311,42 @@ function aplicarFocoAgente() {
   if (!focarAgente || !el) return;
   focarAgente = false;
   pulseAgent(id);
-  el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  abrirFicha(id, { force: true });
+}
+
+function fecharFichas() {
+  for (const item of document.querySelectorAll("[data-live-agent]")) {
+    item.classList.remove("is-open");
+    const ficha = item.querySelector(".live-ficha");
+    if (ficha) ficha.hidden = true;
+    item.querySelector("[data-live-focus]")?.setAttribute("aria-expanded", "false");
+  }
+}
+
+function abrirFicha(id, { force = false } = {}) {
+  const row = document.querySelector(`[data-live-agent="${CSS.escape(id)}"]`);
+  const willOpen = force || !row?.classList.contains("is-open");
+  fecharFichas();
+  if (willOpen && row) {
+    row.classList.add("is-open");
+    const ficha = row.querySelector(".live-ficha");
+    if (ficha) ficha.hidden = false;
+    row.querySelector("[data-live-focus]")?.setAttribute("aria-expanded", "true");
+    row.scrollIntoView({ block: "nearest" });
+  }
+  state.agenteFoco = willOpen ? id : "";
+  menuAgente = willOpen ? id : "";
+  for (const el of document.querySelectorAll("#conteudo [data-agent]")) {
+    el.classList.toggle("is-picked", willOpen && el.dataset.agent === id);
+  }
+  const world = getOfficeWorld();
+  if (willOpen) {
+    world?.focus(id);
+    abrirMenuComando(id);
+  } else {
+    fecharMenuComando();
+    world?.overview();
+  }
 }
 
 function renderGuru() {
@@ -358,7 +402,7 @@ function renderMesa() {
         <div>
           <p class="eyebrow">Resumo</p>
           <h1>O que está aberto</h1>
-          <p class="lede">O Guru mostra o quadro da base local. Nada aqui substitui a CLI; as duas escrevem o mesmo arquivo.</p>
+          <p class="lede">O Guru Office mostra o quadro da base local. Nada aqui substitui a CLI; as duas escrevem o mesmo arquivo.</p>
         </div>
       </header>
       <div class="metrics">
@@ -488,6 +532,14 @@ function render() {
   ui.conteudo.innerHTML = previewStrip + pages[state.view]();
   if (state.view === "escritorio" && state.mundo) {
     mountOfficeWorld(ui.conteudo, state.mundo);
+    paintBattleLog(ui.conteudo);
+    if (menuAgente && state.agenteFoco === menuAgente) abrirMenuComando(menuAgente);
+    if (nivelPendente) {
+      const nivel = nivelPendente;
+      nivelPendente = 0;
+      flashLevelUp(nivel);
+      pushBattleLog(`Subiu para o nível ${nivel}.`);
+    }
   }
   aplicarFocoAgente();
 }
@@ -688,7 +740,8 @@ ui.conteudo.addEventListener("click", async (event) => {
       const payload = await api(`/api/tarefas/${encodeURIComponent(id)}/concluir`, { method: "POST" });
       if (world) world.celebrate(agentId);
       else celebrateAgent(agentId);
-      addXp(prioridade);
+      const ganho = addXp(prioridade);
+      if (ganho.subiu) nivelPendente = ganho.nivel;
       const pts = prioridade === "alta" ? 24 : prioridade === "baixa" ? 10 : 16;
       announce(`${colaboradorParaTarefa(id).nome} entregou ${payload.tarefa.id}. +${pts} XP`);
       await refresh();
@@ -712,6 +765,7 @@ ui.conteudo.addEventListener("click", async (event) => {
       if (world) {
         await world.sequenceDelegar(agentId, tarefaId, {
           usarGateway: openclaw && payload.viaOpenClaw,
+          titulo: officeDelegar.dataset.taskTitle || "",
         });
       } else {
         pulseAgent(agentId);
@@ -727,10 +781,51 @@ ui.conteudo.addEventListener("click", async (event) => {
     return;
   }
 
+  const fecharMenu = event.target.closest("[data-ff-fechar]");
+  if (fecharMenu) {
+    menuAgente = "";
+    fecharFichas();
+    state.agenteFoco = "";
+    aplicarFocoAgente();
+    fecharMenuComando();
+    return;
+  }
+
+  const focarMenu = event.target.closest("[data-ff-focus]");
+  if (focarMenu) {
+    getOfficeWorld()?.focus(focarMenu.dataset.ffFocus);
+    return;
+  }
+
+  const overview = event.target.closest("[data-office-overview]");
+  if (overview && state.view === "escritorio") {
+    fecharFichas();
+    menuAgente = "";
+    state.agenteFoco = "";
+    fecharMenuComando();
+    aplicarFocoAgente();
+    getOfficeWorld()?.overview();
+    return;
+  }
+
+  const liveFocus = event.target.closest("[data-live-focus]");
+  if (liveFocus && state.view === "escritorio") {
+    const id = liveFocus.dataset.liveFocus;
+    abrirFicha(id);
+    const nome =
+      liveFocus.querySelector("strong")?.textContent ??
+      liveFocus.getAttribute("title") ??
+      "Colaborador";
+    announce(`${nome} no mapa.`);
+    return;
+  }
+
   const agentBtn = event.target.closest("[data-agent]");
   if (agentBtn && state.view === "escritorio") {
+    const id = agentBtn.dataset.agent;
+    abrirFicha(id);
     const nome = agentBtn.querySelector(".office-agent-nome")?.textContent ?? "Colaborador";
-    announce(`${nome} está na sala. Tarefas atribuídas por id.`);
+    announce(`${nome} no mapa.`);
     return;
   }
 
@@ -757,6 +852,18 @@ ui.conteudo.addEventListener("click", async (event) => {
   }
 });
 
+ui.conteudo.addEventListener("submit", (event) => {
+  const form = event.target.closest?.("[data-ff-fala-form]");
+  if (!form) return;
+  event.preventDefault();
+  const id = form.dataset.ffFalaForm;
+  const texto = String(new FormData(form).get("fala") ?? "").slice(0, 72);
+  getOfficeWorld()?.setFala(id, texto);
+  const nome =
+    document.querySelector(`#conteudo [data-agent="${CSS.escape(id)}"] .office-agent-nome`)?.textContent ?? id;
+  announce(texto ? `${nome}: ${texto}` : `${nome} recolheu a fala.`);
+});
+
 ui.tema.addEventListener("click", () => {
   applyTheme(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro");
 });
@@ -764,6 +871,18 @@ ui.tema.addEventListener("click", () => {
 window.addEventListener("hashchange", routeFromHash);
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.view === "escritorio" && !document.querySelector("dialog[open]")) {
+    const menu = document.querySelector("[data-ff-menu]");
+    if (menu && !menu.hidden) {
+      event.preventDefault();
+      menuAgente = "";
+      fecharFichas();
+      state.agenteFoco = "";
+      aplicarFocoAgente();
+      fecharMenuComando();
+      return;
+    }
+  }
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
   if (event.key === "/" && !typing) {
     event.preventDefault();

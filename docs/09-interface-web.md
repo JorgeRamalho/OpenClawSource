@@ -50,6 +50,19 @@ Inspeção automatizada via Playwright MCP com `npm run mesa` ativo:
 
 Erros no console durante testes manuais de segurança (`fetch('/package.json')`) são esperados e não indicam falha da aplicação.
 
+## Camada RPG do escritório
+
+O `#/escritorio` trata o operador como líder de party. Tarefa aberta é quest; colaborador é membro; delegar e entregar usam as rotas que já existiam.
+
+| Peça | Onde vive |
+| --- | --- |
+| Barra de party, menu de comando, registro | `app/web/office-rpg.js` + markup em `app/web/office.js` |
+| XP do líder | `localStorage` `garra-escritorio-progress` (`{ xp, entregas }`). 100 XP por nível. Alta 24, média 16, baixa 10, só ao entregar. |
+| Posição, estado e fala do avatar | `localStorage` `garra-office-positions-v2` |
+| Quest e delegação | `garra.json` e `app/data/office.json` via API. O XP não entra nesses arquivos. |
+
+Fluxo: clicar no avatar ou num orbe da party abre a ficha e o menu (Delegar, Entregar, focar, fala, Cancelar). Esc fecha o menu sem alterar a base. O registro guarda as últimas 8 mensagens da sessão. Ao cruzar um nível, o HUD pisca `is-level-up`. Prioridade na fila leva o glifo ★ / ◆ / ○.
+
 ## Sem o servidor da mesa
 
 Em **loopback** (Live Server, outra porta local) sem `npm run mesa`, a UI pede o servidor — comportamento intencional.

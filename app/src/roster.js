@@ -1,20 +1,23 @@
 /** Elenco compartilhado: API da mesa e referência do front. */
+/** Placa da sala no mapa, em % do piso. Margem reserva o corpo do avatar dentro da placa. */
+export const PLANTA = { largura: 24, altura: 20, margemX: 5, margemY: 4 };
+
 export const SALAS = {
-  mesa: { rotulo: "Mesa central", x: 12, y: 38, cor: "#e07a5f" },
-  fila: { rotulo: "Fila de execução", x: 30, y: 26, cor: "#ff6b4a" },
-  bancada: { rotulo: "Bancada ativa", x: 52, y: 66, cor: "#e0b565" },
-  arquivo: { rotulo: "Arquivo vivo", x: 74, y: 52, cor: "#8fafa3" },
-  gateway: { rotulo: "Nó OpenClaw", x: 88, y: 14, cor: "#9b7bff" },
-  lounge: { rotulo: "Pausa", x: 28, y: 80, cor: "#6a8f83" },
-  estudo: { rotulo: "Sala de estudo", x: 14, y: 72, cor: "#7a9bb5" },
-  producao: { rotulo: "Linha de produção", x: 56, y: 12, cor: "#5c8fd1" },
-  agenda: { rotulo: "Agenda e e-mail", x: 34, y: 64, cor: "#c77dba" },
+  producao: { rotulo: "Linha de produção", x: 18, y: 18, cor: "#5c8fd1" },
+  fila: { rotulo: "Fila de execução", x: 50, y: 18, cor: "#ff6b4a" },
+  gateway: { rotulo: "Nó OpenClaw", x: 82, y: 18, cor: "#9b7bff" },
+  estudo: { rotulo: "Sala de estudo", x: 18, y: 50, cor: "#7a9bb5" },
+  mesa: { rotulo: "Mesa central", x: 50, y: 50, cor: "#e07a5f" },
+  arquivo: { rotulo: "Arquivo vivo", x: 82, y: 50, cor: "#8fafa3" },
+  lounge: { rotulo: "Pausa", x: 18, y: 82, cor: "#6a8f83" },
+  agenda: { rotulo: "Agenda e e-mail", x: 50, y: 82, cor: "#c77dba" },
+  bancada: { rotulo: "Bancada ativa", x: 82, y: 82, cor: "#e0b565" },
 };
 
 export const COLABORADORES = [
   {
     id: "garra",
-    nome: "Guru",
+    nome: "Garra",
     emoji: "🦞",
     sala: "mesa",
     cargo: "Coordenadora de mesa",
@@ -34,8 +37,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 88, contexto: 55, velocidade: 96, disciplina: 70 },
     cor: "#e0b565",
-    offsetX: 4,
-    offsetY: 18,
+    offsetX: -6,
+    offsetY: -3,
   },
   {
     id: "giro",
@@ -47,8 +50,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 76, contexto: 62, velocidade: 92, disciplina: 88 },
     cor: "#f07a52",
-    offsetX: -12,
-    offsetY: -14,
+    offsetX: 6,
+    offsetY: 3,
   },
   {
     id: "folha",
@@ -60,8 +63,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 48, contexto: 95, velocidade: 52, disciplina: 82 },
     cor: "#8fafa3",
-    offsetX: -8,
-    offsetY: -18,
+    offsetX: -6,
+    offsetY: -3,
   },
   {
     id: "indice",
@@ -73,8 +76,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 56, contexto: 98, velocidade: 70, disciplina: 86 },
     cor: "#7a9e92",
-    offsetX: 16,
-    offsetY: 6,
+    offsetX: 6,
+    offsetY: 3,
   },
   {
     id: "ancla",
@@ -99,8 +102,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 82, contexto: 72, velocidade: 61, disciplina: 94 },
     cor: "#c9a84c",
-    offsetX: -12,
-    offsetY: 18,
+    offsetX: -6,
+    offsetY: -3,
   },
   {
     id: "eixo",
@@ -112,8 +115,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 90, contexto: 68, velocidade: 74, disciplina: 76 },
     cor: "#b8873a",
-    offsetX: 14,
-    offsetY: 18,
+    offsetX: 6,
+    offsetY: 3,
   },
   {
     id: "aluno",
@@ -125,8 +128,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 62, contexto: 88, velocidade: 66, disciplina: 84 },
     cor: "#7a9bb5",
-    offsetX: 4,
-    offsetY: 16,
+    offsetX: -6,
+    offsetY: -3,
   },
   {
     id: "leao",
@@ -138,8 +141,8 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 58, contexto: 94, velocidade: 54, disciplina: 87 },
     cor: "#d4a053",
-    offsetX: -6,
-    offsetY: -4,
+    offsetX: 6,
+    offsetY: 3,
   },
   {
     id: "pep",
@@ -151,8 +154,6 @@ export const COLABORADORES = [
     openclaw: false,
     atributos: { execucao: 86, contexto: 80, velocidade: 72, disciplina: 91 },
     cor: "#5c8fd1",
-    offsetX: 8,
-    offsetY: 2,
   },
   {
     id: "cindy",

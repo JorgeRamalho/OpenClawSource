@@ -31,12 +31,19 @@ export function xpPorPrioridade(prioridade) {
   return 16;
 }
 
+export function cruzouNivel(xpAntes, xpDepois) {
+  return nivelFromXp(xpDepois) > nivelFromXp(xpAntes);
+}
+
 export function addXp(prioridade) {
-  const progress = loadProgress();
-  progress.xp += xpPorPrioridade(prioridade);
-  progress.entregas += 1;
+  const antes = loadProgress();
+  const progress = {
+    xp: antes.xp + xpPorPrioridade(prioridade),
+    entregas: antes.entregas + 1,
+  };
   saveProgress(progress);
-  return progress;
+  const nivel = nivelFromXp(progress.xp);
+  return { ...progress, nivel, subiu: cruzouNivel(antes.xp, progress.xp) };
 }
 
 function agentePortrait(agente, escapeHtml, { size = "card" } = {}) {
@@ -71,6 +78,32 @@ function atributoBars(atributos, escapeHtml) {
 function rosterTag(agente) {
   if (agente.openclaw) return '<span class="roster-tag">OpenClaw</span>';
   return '<span class="roster-tag is-empty" aria-hidden="true"></span>';
+}
+
+function presencaAgente(agente, minhas, gateway) {
+  if (minhas.length) {
+    return {
+      dot: "is-busy",
+      presenca: "busy",
+      rotulo: minhas.length === 1 ? "Em execução" : `Em execução · ${minhas.length}`,
+    };
+  }
+  if (agente.openclaw && !gateway.online) {
+    return { dot: "is-off", presenca: "off", rotulo: "Gateway offline" };
+  }
+  if (agente.openclaw && gateway.online) {
+    return { dot: "is-on", presenca: "sync", rotulo: "Sincronizado" };
+  }
+  return { dot: "is-on", presenca: "on", rotulo: "Disponível" };
+}
+
+function acoesTarefa(tarefa, agente, escapeHtml) {
+  return `
+    <div class="office-job-actions">
+      <button type="button" class="btn btn-ghost btn-sm" data-office-delegar="${escapeHtml(tarefa.id)}" data-agent-target="${escapeHtml(agente.id)}" data-openclaw="${agente.openclaw ? "1" : "0"}" data-task-title="${escapeHtml(tarefa.titulo)}">Delegar</button>
+      <button type="button" class="btn btn-primary btn-sm" data-office-complete="${escapeHtml(tarefa.id)}" data-priority="${escapeHtml(tarefa.prioridade)}" data-agent-target="${escapeHtml(agente.id)}">Entregar</button>
+    </div>
+  `;
 }
 
 function resolveAgente(tarefaId, mundo, helpers) {
@@ -164,6 +197,10 @@ export function renderEscritorio(state, helpers) {
       ([id, sala]) => `
       <div class="office-room" data-room="${escapeHtml(id)}" style="--room-x:${sala.x}%;--room-y:${sala.y}%;--room-cor:${sala.cor ?? "#ff6b4a"}">
         <span class="office-room-glow" aria-hidden="true"></span>
+        <span class="office-room-desk" aria-hidden="true"></span>
+        ${id === "lounge" ? '<span class="room-prop room-prop-ping" aria-hidden="true"></span>' : ""}
+        ${id === "gateway" ? '<span class="room-prop room-prop-crystal" aria-hidden="true"></span>' : ""}
+        ${id === "mesa" ? '<span class="room-prop room-prop-round" aria-hidden="true"></span>' : ""}
         <span class="office-room-label">${escapeHtml(sala.rotulo)}</span>
       </div>
     `,
@@ -187,6 +224,7 @@ export function renderEscritorio(state, helpers) {
         aria-label="${escapeHtml(agente.nome)}, ${escapeHtml(rotulo)}"
       >
         <span class="office-agent-shadow" aria-hidden="true"></span>
+        <span class="office-bubble" data-bubble hidden></span>
         <span class="office-agent-orb" aria-hidden="true"></span>
         ${agentePortrait(agente, escapeHtml, { size: "floor" })}
         <span class="office-agent-nome">${escapeHtml(agente.nome)}</span>
@@ -197,22 +235,47 @@ export function renderEscritorio(state, helpers) {
     })
     .join("");
 
-  const rosterHtml = colaboradores
-    .map(
-      (agente) => `
-      <article class="roster-card" data-roster="${escapeHtml(agente.id)}">
-        <header>
-          ${agentePortrait(agente, escapeHtml)}
-          <div>
-            <h3>${escapeHtml(agente.nome)}</h3>
-            <p>${escapeHtml(agente.cargo)}</p>
+  const liveHtml = colaboradores
+    .map((agente) => {
+      const minhas = tarefas.filter((tarefa) => resolveAgente(tarefa.id, mundo, helpers).id === agente.id);
+      const presenca = presencaAgente(agente, minhas, gateway);
+      const sala = salas[agente.sala]?.rotulo ?? "";
+      const jobs = minhas.length
+        ? minhas
+            .map(
+              (tarefa) => `
+              <div class="live-job">
+                <p>${escapeHtml(tarefa.titulo)}</p>
+                ${acoesTarefa(tarefa, agente, escapeHtml)}
+              </div>
+            `,
+            )
+            .join("")
+        : `<p class="live-empty">Nenhuma tarefa aberta com este colaborador.</p>`;
+      return `
+        <li class="live-row" data-live-agent="${escapeHtml(agente.id)}" data-presenca="${presenca.presenca}" data-rotulo="${escapeHtml(presenca.rotulo)}">
+          <button type="button" class="live-main" data-live-focus="${escapeHtml(agente.id)}" aria-expanded="false">
+            <span class="live-dot ${presenca.dot}" aria-hidden="true"></span>
+            ${agentePortrait(agente, escapeHtml)}
+            <span class="live-copy">
+              <strong>${escapeHtml(agente.nome)}</strong>
+              <span class="live-status">${escapeHtml(presenca.rotulo)}</span>
+            </span>
+          </button>
+          <div class="live-ficha" hidden>
+            <p class="live-funcao">${escapeHtml(agente.funcao)}</p>
+            <p class="live-sala">${escapeHtml(sala)} · ${escapeHtml(agente.cargo)}</p>
+            ${jobs}
           </div>
-        </header>
-        <p class="roster-funcao">${escapeHtml(agente.funcao)}</p>
-        ${atributoBars(agente.atributos, escapeHtml)}
-        ${rosterTag(agente)}
-      </article>
-    `,
+        </li>
+      `;
+    })
+    .join("");
+
+  const hallsHtml = [34, 66]
+    .map(
+      (pos) =>
+        `<div class="office-hall office-hall-h" style="--hall:${pos}%"></div><div class="office-hall office-hall-v" style="--hall:${pos}%"></div>`,
     )
     .join("");
 
@@ -236,7 +299,7 @@ export function renderEscritorio(state, helpers) {
           return `
           <article class="office-job ${delegada ? "is-delegada" : ""} ${execEstado === "executando" ? "is-running" : ""}" data-office-job="${escapeHtml(tarefa.id)}">
             <header class="office-job-head">
-              <span class="priority ${escapeHtml(tarefa.prioridade)}"><span class="dot"></span>${escapeHtml(priorityLabel(tarefa.prioridade))}</span>
+              <span class="priority ${escapeHtml(tarefa.prioridade)} quest-rank quest-rank-${escapeHtml(tarefa.prioridade)}"><span class="dot"></span>${escapeHtml(priorityLabel(tarefa.prioridade))}</span>
               <span class="id-tag">${escapeHtml(tarefa.id)}</span>
             </header>
             <h3 class="office-job-title">${escapeHtml(tarefa.titulo)}</h3>
@@ -245,12 +308,9 @@ export function renderEscritorio(state, helpers) {
               · ${escapeHtml(formatWhen(tarefa.criadaEm))}
             </p>
             ${execBadge}
-            ${autoConcluida ? '<span class="office-exec office-exec-ok">Concluída no Guru</span>' : ""}
+            ${autoConcluida ? '<span class="office-exec office-exec-ok">Concluída na mesa</span>' : ""}
             ${execResumo ? `<p class="office-exec-resumo">${escapeHtml(execResumo)}</p>` : ""}
-            <div class="office-job-actions">
-              <button type="button" class="btn btn-ghost btn-sm" data-office-delegar="${escapeHtml(tarefa.id)}" data-agent-target="${escapeHtml(agente.id)}" data-openclaw="${agente.openclaw ? "1" : "0"}">Delegar</button>
-              <button type="button" class="btn btn-primary btn-sm" data-office-complete="${escapeHtml(tarefa.id)}" data-priority="${escapeHtml(tarefa.prioridade)}" data-agent-target="${escapeHtml(agente.id)}">Entregar</button>
-            </div>
+            ${acoesTarefa(tarefa, agente, escapeHtml)}
           </article>
         `;
         })
@@ -261,6 +321,20 @@ export function renderEscritorio(state, helpers) {
         <button type="button" class="btn btn-primary" data-open="tarefa">Criar trabalho</button>
       </div>
     `;
+
+  const partyHtml = colaboradores
+    .slice(0, 6)
+    .map((agente) => {
+      const minhas = tarefas.filter((tarefa) => resolveAgente(tarefa.id, mundo, helpers).id === agente.id);
+      const estado = minhas.length ? "executando" : "livre";
+      return `
+        <button type="button" class="party-orb" data-live-focus="${escapeHtml(agente.id)}" data-party-estado="${estado}" style="--agent-cor:${escapeHtml(agente.cor)}" title="${escapeHtml(agente.nome)}" aria-label="${escapeHtml(agente.nome)}">
+          <span aria-hidden="true">${agente.emoji}</span>
+        </button>
+      `;
+    })
+    .join("");
+  const partyExtra = colaboradores.length > 6 ? `<span class="party-more">+${colaboradores.length - 6}</span>` : "";
 
   const gatewayChip = gateway.online
     ? '<span class="chip chip-gateway is-on"><strong>Gateway</strong> :18789</span>'
@@ -274,42 +348,62 @@ export function renderEscritorio(state, helpers) {
         <div>
           <p class="eyebrow eyebrow-glow">OpenClaw · universo 2D</p>
           <h1 class="office-title">Colaboradores que <em>andam</em> e <em>entregam</em></h1>
-          <p class="lede">Delegar move o avatar e, com o gateway no ar, dispara um turno real via <code>openclaw agent</code>. A UI acompanha o status até o fim do turno.</p>
-          <div class="office-hero-chips">${gatewayChip}</div>
-        </div>
-        <div class="office-xp" aria-label="Nível ${barra.nivel}">
-          <div class="office-xp-head"><span>Nível ${barra.nivel}</span><span>${barra.atual}/${barra.max} XP</span></div>
-          <div class="office-xp-track"><div class="office-xp-fill" style="width:${(barra.atual / barra.max) * 100}%"></div></div>
-          <p class="office-xp-foot">${progress.entregas} entrega(s) neste navegador</p>
+          <p class="lede">Delegar aproxima a câmera, solta a fala do avatar e, com o gateway no ar, dispara um turno real via <code>openclaw agent</code>.</p>
         </div>
       </header>
 
       <div class="office-layout">
-        <div class="office-grid">
-          <div class="office-floor office-floor-2d" aria-label="Mapa do escritório">
-            <canvas class="office-trails" aria-hidden="true"></canvas>
-            <div class="office-floor-grid" aria-hidden="true"></div>
-            <div class="office-path" aria-hidden="true"></div>
-            ${salasHtml}
-            ${agentesHtml}
-          </div>
-
-          <aside class="office-panel">
-            <header class="office-panel-head">
-              <h2>Fila ao vivo</h2>
-              <div class="office-stats">
-                <span class="chip"><strong>${resumo.abertas}</strong> abertas</span>
-                <span class="chip"><strong>${resumo.concluidas}</strong> feitas</span>
+        <div class="office-play">
+          <div class="office-stage">
+            <div class="office-hud">
+              <div class="office-xp" aria-label="Nível ${barra.nivel}">
+                <div class="office-xp-head"><span>Nível ${barra.nivel}</span><span>${barra.atual}/${barra.max} XP</span></div>
+                <div class="office-xp-track"><div class="office-xp-fill" style="width:${(barra.atual / barra.max) * 100}%"></div></div>
+                <p class="office-xp-foot">${progress.entregas} entrega(s) neste navegador</p>
               </div>
+              <div class="party-strip" aria-label="Party">
+                ${partyHtml}
+                ${partyExtra}
+                <span class="party-count">${colaboradores.length} AGENTS</span>
+              </div>
+              <div class="office-hud-actions">
+                ${gatewayChip}
+                <button type="button" class="btn btn-ghost btn-sm" data-office-overview>Visão geral</button>
+              </div>
+            </div>
+            <div class="office-viewport">
+              <div class="ff-menu" data-ff-menu hidden></div>
+              <div class="office-camera" data-office-camera>
+                <div class="office-floor office-floor-2d" aria-label="Mapa do escritório">
+                  <canvas class="office-trails" aria-hidden="true"></canvas>
+                  <div class="office-floor-grid" aria-hidden="true"></div>
+                  ${hallsHtml}
+                  ${salasHtml}
+                  ${agentesHtml}
+                </div>
+              </div>
+            </div>
+            <ol class="ff-log" data-ff-log aria-label="Registro da party"></ol>
+          </div>
+          <aside class="office-live" aria-label="Agentes ao vivo">
+            <header class="office-live-head">
+              <h2>Agentes</h2>
+              <span class="live-badge">LIVE</span>
             </header>
-            <div class="office-jobs">${filaHtml}</div>
+            <ul class="office-live-list">${liveHtml}</ul>
           </aside>
         </div>
 
-        <section class="office-roster" aria-label="Elenco e atributos">
-          <h2>Elenco</h2>
-          <div class="office-roster-grid">${rosterHtml}</div>
-        </section>
+        <aside class="office-panel">
+          <header class="office-panel-head">
+            <h2>Fila ao vivo</h2>
+            <div class="office-stats">
+              <span class="chip"><strong>${resumo.abertas}</strong> abertas</span>
+              <span class="chip"><strong>${resumo.concluidas}</strong> feitas</span>
+            </div>
+          </header>
+          <div class="office-jobs">${filaHtml}</div>
+        </aside>
       </div>
     </section>
   `;

@@ -49,7 +49,7 @@ export function iniciarExecucaoGateway(ctx) {
       const conclusaoAutomatica = aplicarConclusaoAutomatica(dataFile, tarefaId, result);
       let resumo = result.resumo ?? result.erro ?? "Execução terminou.";
       if (conclusaoAutomatica.aplicada) {
-        resumo = `Tarefa ${tarefaId} concluída no Guru (${conclusaoAutomatica.motivo}). ${resumo}`.trim();
+        resumo = `Tarefa ${tarefaId} concluída na mesa (${conclusaoAutomatica.motivo}). ${resumo}`.trim();
       } else if (conclusaoAutomatica.motivo === "falha_cli") {
         resumo = `JSON confirmou conclusão, mas a CLI falhou: ${conclusaoAutomatica.erro}`;
       }

@@ -58,6 +58,7 @@ test("mundo devolve elenco e delegação persiste", async () => {
     const mundo = await json(base, "/api/mundo");
     assert.equal(mundo.status, 200);
     assert.equal(mundo.payload.colaboradores.length, 12);
+    assert.equal(mundo.payload.colaboradores.find((c) => c.id === "garra")?.nome, "Garra");
     assert.ok(mundo.payload.salas.fila);
 
     const delegar = await json(base, "/api/mundo/delegar", {
